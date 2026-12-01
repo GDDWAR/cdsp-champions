@@ -93,6 +93,7 @@ Para atualizar depois, rode de novo `npx netlify-cli deploy --prod`.
 |---|:-:|:-:|
 | Ver painel, classificação, chaveamento, indicadores e gerar PDF | ✔ | ✔ |
 | Lançar placar de jogo **sem resultado** (aba **Lançamentos/Placares**) | ✔ | ✔ |
+| Ver o **Histórico de lançamentos** (data, hora, usuário, placar antes e depois) | ✔ | ✔ |
 | Alterar ou apagar placar **já lançado** | ✔ | — |
 | Cadastrar jogadores, equipes, escudos e campeonatos | ✔ | — |
 | Aprovar usuários, backup e importação | ✔ | — |

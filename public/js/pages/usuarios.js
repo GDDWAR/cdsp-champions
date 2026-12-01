@@ -48,6 +48,7 @@ export function create() {
         <div class="card"><h3>O que cada perfil pode fazer</h3><table class="tbl"><thead><tr><th></th><th class="c">Administrador</th><th class="c">Lançador de placares</th></tr></thead><tbody>
           <tr><td>Ver painel, tabelas, chaveamento, indicadores e gerar PDF</td><td class="c">✔</td><td class="c">✔</td></tr>
           <tr><td>Lançar placar de jogo sem resultado (aba Lançamentos/Placares)</td><td class="c">✔</td><td class="c">✔</td></tr>
+          <tr><td>Ver o Histórico de lançamentos (data, hora e quem lançou)</td><td class="c">✔</td><td class="c">✔</td></tr>
           <tr><td>Alterar ou apagar placar já lançado</td><td class="c">✔</td><td class="c">—</td></tr>
           <tr><td>Cadastrar jogadores, equipes, escudos e campeonatos</td><td class="c">✔</td><td class="c">—</td></tr>
           <tr><td>Aprovar usuários, backup e importação</td><td class="c">✔</td><td class="c">—</td></tr></tbody></table></div>

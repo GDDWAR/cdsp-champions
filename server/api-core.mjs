@@ -9,11 +9,13 @@
  *  - Sessão em cookie HttpOnly assinado (HMAC). Escritas exigem o cabeçalho X-CDSP (proteção CSRF).
  */
 import crypto from "node:crypto";
-import { Db, UserError, emptyState } from "../public/js/core.js";
+import { Db, UserError, emptyState, now } from "../public/js/core.js";
 
 const STATE_KEY = "state";
 const USERS_KEY = "users";
 const CONFIG_KEY = "config";
+const HIST_INDEX = "history-index";           // {months:["2026-12",...], since:"2026-12-01 10:00:00"}
+const histKey = (month) => `history/${month}`; // um arquivo por mês: {entries:[...]}
 const COOKIE = "cdsp_session";
 const SESSION_DAYS = 30;
 const MAX_LOGO_BYTES = 400 * 1024;
@@ -130,6 +132,32 @@ async function currentUser(req, store, env) {
 }
 // muda quando a senha do admin muda: sessões antigas do admin deixam de valer
 const envHash = (env) => crypto.createHash("sha256").update("cdsp:" + String(env.ADMIN_PASSWORD || "")).digest("base64url").slice(0, 16);
+
+
+/* ------------------------------------------------------------------ histórico de lançamentos */
+const scoreOf = (m) => (m && m.played ? { hs: m.home_score, as: m.away_score, hp: m.home_pen ?? null, ap: m.away_pen ?? null } : null);
+function phaseOf(m) {
+  let s = m.round_name || "";
+  if (m.group_name) s += ` · Grupo ${m.group_name}`;
+  if (m.day) s = `Dia ${m.day} · ${s}`;
+  return s;
+}
+/** Grava uma linha no histórico (não derruba o lançamento se falhar). */
+async function addHistory(store, entry) {
+  try {
+    const at = now();
+    const month = at.slice(0, 7);
+    const full = { id: crypto.randomUUID(), at, ...entry };
+    await mutate(store, histKey(month), () => ({ entries: [] }), (d) => { d.entries.push(full); });
+    const { data } = await readJSON(store, HIST_INDEX, null);
+    if (!data || !data.months?.includes(month))
+      await mutate(store, HIST_INDEX, () => ({ months: [], since: at }), (d) => {
+        if (!d.months.includes(month)) d.months.push(month);
+        d.months.sort();
+        if (!d.since) d.since = at;
+      });
+  } catch (e) { console.error("histórico:", e); }
+}
 
 /* ------------------------------------------------------------------ operações do campeonato */
 const ADMIN = "admin";
@@ -256,12 +284,38 @@ export async function handle(req, store, env = {}) {
       if (!def) return err("Operação desconhecida.");
       if (def[0] === ADMIN && !isAdmin) return err("Somente o administrador pode fazer isso.", 403);
       const args = b.args || {};
+      let hist = null;
       const { data, etag, result } = await mutate(store, STATE_KEY, emptyState, (state) => {
         const db = new Db(state);
-        return def[1](db, args, user);
+        hist = null;
+        const before = ["saveResult", "clearResult"].includes(b.op) ? db.match(+args.id) : null;
+        const prev = before ? scoreOf(before) : null;
+        const out = def[1](db, args, user);
+        if (before) {
+          const m = db.match(+args.id), t = db.tournament(m.tournament_id);
+          hist = {
+            action: b.op === "clearResult" ? "exclusao" : prev ? "alteracao" : "lancamento",
+            user: user.username, user_name: user.name,
+            origin: args.expectUnplayed ? "Lançamentos/Placares" : "Partidas/Chaveamento",
+            tournament_id: t?.id ?? null, tournament_name: t?.name || "", game: t?.game || "futebol",
+            match_id: m.id, phase: phaseOf(m), home: m.home_id ? db.teamName(m.home_id) : "", away: m.away_id ? db.teamName(m.away_id) : "",
+            before: prev, after: scoreOf(m),
+          };
+        }
+        return out;
       });
+      if (hist) await addHistory(store, hist);
       if (b.op === "deleteTeam") await store.delete(`logo/${+args.id}`).catch(() => {});
       return json({ state: data, etag, result: result ?? null });
+    }
+
+    /* ---------- histórico de lançamentos ---------- */
+    if (path === "/history" && method === "GET") {
+      const { data: idx } = await readJSON(store, HIST_INDEX, { months: [], since: null });
+      let month = url.searchParams.get("m") || now().slice(0, 7);
+      if (!/^\d{4}-\d{2}$/.test(month)) return err("Mês inválido.");
+      const { data } = await readJSON(store, histKey(month), { entries: [] });
+      return json({ months: idx.months || [], since: idx.since || null, month, entries: data.entries || [] });
     }
 
     /* ---------- escudos ---------- */
@@ -357,6 +411,9 @@ export async function handle(req, store, env = {}) {
         for (const k of Object.keys(state)) delete state[k];
         Object.assign(state, db.s);
       });
+      await addHistory(store, { action: "restauracao", user: user.username, user_name: user.name, origin: "Backup e importação",
+        tournament_id: null, tournament_name: "", match_id: null, phase: "", home: "", away: "",
+        before: null, after: null, note: `${db.s.tournaments.length} campeonatos · ${db.s.matches.filter((m) => m.played).length} placares` });
       return json({ state: data, etag });
     }
 

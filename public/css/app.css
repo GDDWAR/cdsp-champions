@@ -255,3 +255,14 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
   .kpi .val { font-size: 22px; }
   .modal { padding: 14px; }
 }
+
+/* Histórico de lançamentos */
+.strike { text-decoration: line-through; }
+.tag { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; background: rgba(148,163,184,.15); color: var(--muted); }
+.tag-ok { background: rgba(34,197,94,.15); color: var(--accent); }
+.tag-warn { background: rgba(245,158,11,.15); color: var(--gold); }
+.tag-err { background: rgba(239,68,68,.15); color: var(--red); }
+.tag-info { background: rgba(6,182,212,.15); color: var(--cyan); }
+.tbl.hist td { vertical-align: top; }
+.tbl.hist tr.h-warn td:first-child { box-shadow: inset 3px 0 var(--gold); }
+.tbl.hist tr.h-err td:first-child { box-shadow: inset 3px 0 var(--red); }

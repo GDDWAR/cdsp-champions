@@ -134,7 +134,7 @@ await A.page.click('button[data-page="usuarios"]');
 await A.page.waitForSelector('[data-a="approve"][data-u="mateus"]');
 await A.page.screenshot({ path: `${OUT}/d-usuarios-pendente.png` });
 await A.page.click('[data-a="approve"][data-u="mateus"]');
-await A.page.waitForTimeout(600);
+await A.page.waitForSelector('[data-a="approve"][data-u="mateus"]', { state: "detached", timeout: 10000 }).catch(() => {});
 check((await A.page.$('[data-a="approve"][data-u="mateus"]')) === null, "admin aprovou o usuário");
 
 await login(U.page, "mateus", "senha123");
